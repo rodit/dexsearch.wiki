@@ -1,4 +1,3 @@
-# dexsearch
 dexsearch is a command line tool to quickly find classes in compiled, potentially obfuscated dex files using user-defined schematics. These schematics define what dexsearch should look for in each class such as its fields, methods, inheritance patterns and even bytecode patterns.
 
 ### How it works
