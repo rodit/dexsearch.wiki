@@ -1,0 +1,5 @@
+# dexsearch
+dexsearch is a command line tool to quickly find classes in compiled, potentially obfuscated dex files using user-defined schematics. These schematics define what dexsearch should look for in each class such as its fields, methods, inheritance patterns and even bytecode patterns.
+
+### How it works
+The tool loads all classes from all dex files found in the given APK. After parsing the schematic, the tool performs a linear search on all the loaded classes, attempting to bind the user-defined class schematics to them. From these bindings, a jar and corresponding mappings file can be generated which, together, form a basis for hooking methods and getting/setting fields using the Xposed framework. I plan to add code generation for other backends than Xposed (or to make this completely definable by the user). [SnapMod](https://github.com/rodit/SnapMod) is a good example of what an Xposed module using dexsearch's generated code looks like.
