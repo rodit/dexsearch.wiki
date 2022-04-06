@@ -296,3 +296,81 @@ class MyClass {
 ```
 
 Note, resolved field names must be prefixed with the `!` reference operator. Referencing resolved fields and methods from other types is also acceptable (e.g. `.field !MyClass->!uri` in the method body of another class schematic defined after `MyClass`).
+
+#### Bytecode Expressions
+Currently, a handful of more specific bytecode matchers are supported. The only ones at the moment are bytecode expressions that set fields to integers, strings, parameters and registers.
+
+```java
+import android.content.Context;
+import android.net.Uri;
+import java.lang.String;
+
+class MyClass {
+    String stringField;
+    int intField;
+    Uri uri;
+
+    void $<init>(String, int) {
+        // This method sets this class' stringField to the first parameter (p0) of this method.
+        .expr this->!stringField = .p0;
+        // This method sets this class' intField to the second parameter (p1) of this method.
+        .expr this->!intField = .p1;
+    }
+
+    void $reset() {
+        // This method sets this class' stringField to "constant string";
+        .expr this->!stringField = "constant string";
+        // This method sets this class' intField to the integer constant 0.
+        .expr this->!intField = 0;
+    }
+
+    void $setUri(Context, Uri) {
+        // This method sets this class' uri field to the second parameter (p1).
+        .expr this->!uri = .p1;
+    }
+}
+```
+
+The parameter expressions (`.p0`, `.p1`, ...) can be replaced with `.r0`, `r1`, ... to refer to registers (usually local variables) rather than parameters. Note that any field from any type can be referenced by these expressions, not just `this` and field references.
+
+#### Binding Events
+All method body matchers support binding events. Binding events are operations that occur when a matcher is successfully bound (matched) to an instruction or set of instructions. This is particularly useful when obfuscated code keeps its `toString` methods in tact, as well as for obfuscated enums.
+
+Binding events are specified directly after a method body matcher, separating the matcher and binding event by a `,`. The currently supported event operations are shown in the table below.
+
+| Operation | Arguments | Description |
+| - | - | - |
+| `bind` | `<target> <identifier> <modifier> <source>` | Binds the source to the given identifier with type target, after traversing the method's instructions using the specified modifier. Target is either `method` or `field`. Supported modifiers are `previous`, `current` and `next`. The only source is `reference`. |
+
+This only really makes sense with an example.
+
+```java
+import java.lang.String;
+
+class MyClass {
+    [late] String usefulString;
+
+    void $<init>(String, String, String, String, ...) {
+        // Here, we want to late bind the usefulString field to whatever field gets set to the 4th parameter in this constructor
+        .expr this->* = .p3, bind field usefulString current reference;
+    }
+}
+```
+
+Here, the target is a field with identifier `usefulString` (the late attributed field at the top of the class definition). The modifier is `current` as the `usefulString` field must be bound to the reference in the _current_ bytecode expression (the expression which sets any field `*` to the 4th parameter `.p3`).
+
+Sometimes enums are obfuscated and their field names are not what they look like when they are referenced. Instead the correct names for the enum values are declared in the static constructor for the enum class, and we can use this information to late bind the enum's fields to their nice names.
+
+```java
+enum MyEnum {
+    // Static constructor
+    static void $<clinit>() {
+        .string "ENUM_VALUE_1", bind field ENUM_VALUE_1 next reference;
+        .string "ENUM_VALUE_2", bind field ENUM_VALUE_2 next reference;
+        .string "ENUM_VALUE_3", bind field ENUM_VALUE_3 next reference;
+        .string "ENUM_VALUE_4", bind field ENUM_VALUE_4 next reference;
+    }
+}
+```
+
+Here, the `next` modifier is used as the `const-string` instructions matched to the `.string` bytecode matchers do not contain a reference to the field we want to bind. Conveniently, the _next_ instruction which references a field actually references the correct field we would like to bind.
